@@ -44,3 +44,31 @@ jobs:
           name: bass-practice-${{ matrix.name }}
           path: ${{ matrix.out }}
           if-no-files-found: error
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+
+      - name: 파일 이름 정리
+        run: |
+          cd out
+          for f in *.dmg; do mv "$f" "bass-practice-mac.dmg"; done
+          for f in *.exe; do mv "$f" "bass-practice-windows-setup.exe"; done
+          ls -l
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: 베이스 연습실 (빌드 ${{ github.run_number }})
+          make_latest: true
+          body: |
+            맥: bass-practice-mac.dmg / 윈도: bass-practice-windows-setup.exe
+            커밋: ${{ github.sha }}
+          files: out/*
