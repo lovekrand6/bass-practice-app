@@ -12,7 +12,7 @@ jobs:
       matrix:
         include:
           - name: mac
-            os: macos-15
+            os: macos-15-intel
             args: --mac
           - name: windows
             os: windows-latest
@@ -39,7 +39,7 @@ jobs:
       - name: 맥에서 실제로 켜 보기 (10초 안 죽는지)
         if: matrix.name == 'mac'
         run: |
-          APP=$(ls -d release/mac-arm64/*.app | head -1)
+          APP=$(ls -d release/mac/*.app release/mac-x64/*.app 2>/dev/null | head -1)
           echo "앱: $APP"
           codesign -dv --verbose=2 "$APP" 2>&1 | head -20 || true
           codesign --verify --deep --strict --verbose=2 "$APP" || echo "서명 확인 실패"
