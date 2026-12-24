@@ -5,6 +5,10 @@ on:
     branches: [main]
   workflow_dispatch:
 
+concurrency:
+  group: build-main
+  cancel-in-progress: true
+
 jobs:
   build:
     strategy:
