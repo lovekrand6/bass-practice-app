@@ -94,6 +94,8 @@ jobs:
 
   release:
     needs: build
+    # 맥 서버가 안 잡혀 맥 빌드가 취소돼도, 성공한 설치 파일(윈도 등)은 올려요.
+    if: ${{ always() }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
