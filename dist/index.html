@@ -543,7 +543,7 @@ body.mpin .mxh [data-act=mxPin]{background:var(--deep);color:#fff;border-color:v
 </div>
 <div id="settings" class="drawer" hidden>
  <div class="dcard" role="dialog" aria-label="설정">
-  <div class="dhead"><b>설정</b><button data-act="settings" aria-label="닫기">닫기</button></div>
+  <div class="dhead"><b>설정 <small id="bld" style="font-weight:400;color:var(--mut);font-size:12px"></small></b><button data-act="settings" aria-label="닫기">닫기</button></div>
   <div class="dbody">
    <section class="dsec"><h3>입력 (베이스)</h3>
     <div class="row2"><button class="pri" data-act="mic" id="micBtn2">입력 켜기/끄기</button><select id="devSel" aria-label="입력 장치" style="max-width:100%;display:none"></select><label>채널 <select id="chSel"><option value="auto">자동</option><option value="0">1번</option><option value="1">2번</option><option value="mix">1+2 합치기</option></select></label><span id="chTxt" class="hint"></span></div>
@@ -1595,6 +1595,7 @@ function judgeDue(){if(!mic||!mic.eng)return;const sr=mic.sr,L=latency();let n=0
 
 let extras=0;
 function extraHit(tA){if(!P)return;extras++;const e=EXP.find(x=>x.pass===P.pass);if(e)e.extra=(e.extra||0)+1;$('#llast').textContent='추가 음';$('#llast').style.color='var(--mut)'}
+{const b=+(document.querySelector('meta[name=app-build]')||{}).content||0,el=$('#bld');if(el)el.textContent=b?'빌드 '+b:'웹 버전'}
 const JLV={easy:[40,80,'느슨'],normal:[25,50,'보통'],hard:[15,35,'엄격']};const JT=()=>JLV[settings.jlv]||JLV.normal;
 function judge(dt,pitchOk,oct,dead){const a=Math.abs(dt)*1000,[p,g]=JT();if(!dead&&pitchOk===false&&!oct)return 'bad';if(a<=p)return 'ok';if(a<=g)return 'warn';return 'off'}
 function applyJL(){const[p,g]=JT();const r=document.documentElement.style;r.setProperty('--j1',(50-p/2)+'%');r.setProperty('--j2',(50+p/2)+'%');r.setProperty('--j3',(50-g/2)+'%');r.setProperty('--j4',(50+g/2)+'%');
