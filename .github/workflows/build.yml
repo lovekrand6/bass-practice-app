@@ -36,6 +36,27 @@ jobs:
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
 
+      - name: 맥에서 실제로 켜 보기 (10초 안 죽는지)
+        if: matrix.name == 'mac'
+        run: |
+          APP=$(ls -d release/mac-arm64/*.app | head -1)
+          echo "앱: $APP"
+          codesign -dv --verbose=2 "$APP" 2>&1 | head -20 || true
+          codesign --verify --deep --strict --verbose=2 "$APP" || echo "서명 확인 실패"
+          BIN="$APP/Contents/MacOS/bass-practice"
+          "$BIN" > run.log 2>&1 &
+          PID=$!
+          sleep 12
+          if kill -0 $PID 2>/dev/null; then echo "켜짐: OK"; curl -s -o /dev/null -w "화면 응답 %{http_code}\n" http://127.0.0.1:18765/; kill $PID; else echo "앱이 죽었어요"; cat run.log; ls ~/Library/Logs/DiagnosticReports/ | tail -3; for f in ~/Library/Logs/DiagnosticReports/bass*; do head -60 "$f"; done; exit 1; fi
+
+      - name: dmg 이름 정리
+        if: matrix.name == 'mac'
+        run: |
+          cd release
+          mv bass-practice-mac-arm64.dmg bass-practice-mac.dmg
+          mv bass-practice-mac-x64.dmg bass-practice-mac-intel.dmg
+          ls -l *.dmg
+
       - uses: actions/upload-artifact@v4
         with:
           name: bass-practice-${{ matrix.name }}
@@ -71,6 +92,6 @@ jobs:
           name: 베이스 연습실 (빌드 ${{ github.run_number }})
           make_latest: true
           body: |
-            맥: bass-practice-mac.dmg / 윈도: bass-practice-win.exe
+            맥(애플 칩 M1~M4): bass-practice-mac.dmg / 맥(인텔): bass-practice-mac-intel.dmg / 윈도: bass-practice-win.exe
             커밋: ${{ github.sha }}
           files: out/*
