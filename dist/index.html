@@ -400,6 +400,15 @@ body.mpin .mxh [data-act=mxPin]{background:var(--deep);color:#fff;border-color:v
 .hcnt .ci{display:flex;justify-content:space-between;gap:8px;min-width:0}
 .strip .sn{font-size:12px;font-weight:600}
 .strip.off{opacity:1}.strip.off .fb{opacity:.45}
+
+.hud,.mixer{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background:var(--bg)!important}
+.bar{contain:layout style}
+.ph{left:0;will-change:transform}
+.grid i.jhit b,.grid i.jhit.r-ok b,.hud .hj.flash,.hcombo b.bump{animation:none}
+
+#tab{position:relative}
+#tab>.ph{position:absolute;left:0;top:0;margin-left:0;width:2px;z-index:6;will-change:transform;pointer-events:none}
+#tab .row{content-visibility:auto;contain-intrinsic-size:auto 190px}
 </style>
 </head>
 <body>
@@ -931,10 +940,13 @@ function renderEditor(){
   if(!bx.length)h+=`<p class="hint">마디가 없어요. "+ 마디"를 눌러주세요.</p>`;
   h+='</section>';
  });
- $('#tab').innerHTML=h+'<button data-act="addSec" class="addsec">+ 구간 추가</button>';
+ $('#tab').innerHTML=h+'<button data-act="addSec" class="addsec">+ 구간 추가</button>';cacheCells();
  paintCursor();paintAllRes();paintLoop();if(LM)paintImp();
 }
-function cellEl(g,s,st){return $(`#tab i[data-g="${g}"][data-s="${s}"][data-st="${st}"]`)}
+let CELL=new Map(),BARG=new Map();
+function cacheCells(){CELL=new Map();BARG=new Map();$$('#tab i[data-g]').forEach(e=>CELL.set(e.dataset.g+'_'+e.dataset.s+'_'+e.dataset.st,e));$$('#tab .bar[data-g]').forEach(b=>{const gr=b.querySelector('.grid');if(gr)BARG.set(+b.dataset.g,gr)})}
+function cellEl(g,s,st){const k=g+'_'+s+'_'+st,c=CELL.get(k);if(c&&c.isConnected)return c;const e=$(`#tab i[data-g="${g}"][data-s="${s}"][data-st="${st}"]`);if(e)CELL.set(k,e);return e}
+function barGrid(g){const c=BARG.get(g);if(c&&c.isConnected)return c;const e=$(`#tab .bar[data-g="${g}"] .grid`);if(e)BARG.set(g,e);return e}
 function paintCursor(){$$('#tab i.cur').forEach(e=>e.classList.remove('cur'));clearTip();if(cur){const e=cellEl(cur.g,cur.s,cur.st);if(e){e.classList.add('cur');kbTip(e)}}}
 let kbN=0;
 function clearTip(){$$('#tab .kbtip').forEach(x=>x.parentNode&&x.parentNode.removeChild(x))}
@@ -1349,9 +1361,9 @@ function frame(){
  if(t<start&&P.prev&&t>=P.prev.start){start=P.prev.start;sd=P.prev.sd}
  const pos=(t-start)/sd;
  if(pos>=0){const g=P.a+Math.floor(pos/16),st=pos%16;
-  if(g<=P.b){const bar=$(`#tab .bar[data-g="${g}"] .grid`);if(bar){if(!phEl){phEl=document.createElement('div');phEl.className='ph'}if(phEl.parentNode!==bar){bar.appendChild(phEl);const r=bar.getBoundingClientRect();const rr=bar.closest('.row').getBoundingClientRect();if(settings.hz&&(r.left<rr.left+30||r.right>rr.right-10))bar.parentNode.scrollIntoView({block:'nearest',inline:'center',behavior:'auto'});if(r.top<70||r.bottom>innerHeight-60)bar.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}phEl.style.left=(st*VW())+'px'}
-   const sl=slotAt(FL[g].bar,st);const hot=[...(bar?bar.querySelectorAll(`i[data-st="${sl}"]`):[])].find(e=>e.querySelector('b'));const cn=bar&&bar.parentNode.querySelector(`.cnt span[data-c="${sl}"]`);if(cn!==lastCnt){if(lastCnt)lastCnt.classList.remove('on');if(cn)cn.classList.add('on');lastCnt=cn}
-   if(hot&&hot!==lastHot){if(lastHot)lastHot.classList.remove('hot');hot.classList.add('hot');lastHot=hot}}}
+  if(g<=P.b){const bar=barGrid(g);if(bar){if(!phEl){phEl=document.createElement('div');phEl.className='ph'}if(P.phBar!==bar||!phEl.isConnected){const tb=$('#tab');if(phEl.parentNode!==tb)tb.appendChild(phEl);P.phBar=bar;const r=bar.getBoundingClientRect(),rt=tb.getBoundingClientRect();P.phX=r.left-rt.left+4;phEl.style.top=(r.top-rt.top)+'px';phEl.style.height=r.height+'px';const rr=bar.closest('.row').getBoundingClientRect();if(settings.hz&&(r.left<rr.left+30||r.right>rr.right-10))bar.parentNode.scrollIntoView({block:'nearest',inline:'center',behavior:'auto'});if(r.top<70||r.bottom>innerHeight-60)bar.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}phEl.style.transform=`translate3d(${(P.phX+st*CWE()).toFixed(1)}px,0,0)`}
+   const sl=slotAt(FL[g].bar,st);if(P.lastSl!==g+'_'+sl){P.lastSl=g+'_'+sl;const hot=[...(bar?bar.querySelectorAll(`i[data-st="${sl}"]`):[])].find(e=>e.querySelector('b'));const cn=bar&&bar.parentNode.querySelector(`.cnt span[data-c="${sl}"]`);if(cn!==lastCnt){if(lastCnt)lastCnt.classList.remove('on');if(cn)cn.classList.add('on');lastCnt=cn}
+   if(hot&&hot!==lastHot){if(lastHot)lastHot.classList.remove('hot');hot.classList.add('hot');lastHot=hot}}}}
  sweep();
 }
 function trainer(done,pct){
@@ -1437,7 +1449,7 @@ class BassEngine{
   if(e.dead){const o=take(near(ons));return o?{kind:'hit',f:o.f,pitch:'dead'}:{kind:'miss'}}
   const pcSame=(x,y)=>{const d=((x-y)%12+12)%12;return d<.5||d>11.5};
   const minSeg=Math.max(3,Math.round(Math.min(.04,Math.max(.02,e.gap*.4))*sr/hop));
-  const back=Math.min(.15,e.wE+.05)*sr,k0=Math.max(0,this.at(a-back)),k1=this.at(b+.05*sr);if(k1<0)return{kind:'miss'};
+  const back=Math.min(.15,e.wE+.05)*sr,k0=Math.max(0,this.at(a-back)),k1=Math.min(P.length-1,this.at(b+.05*sr));if(k1<0||k0>k1)return{kind:'miss'};
   const S=[];for(let k=k0;k<=k1;k++)S.push(this.ok(P[k],e.midi));
   const repeat=e.prev!=null&&pcSame(e.prev,e.midi);
   const fA=this.at(a)-k0;
@@ -1448,17 +1460,17 @@ class BassEngine{
     const ex=fS+this.lagFix*sr,cand=this.onsets.filter(o=>!this.claim.has(o.f)&&o.f>=fS-.07*sr&&o.f<=fS+.02*sr);const o=take(cand.reduce((m,o)=>{const c=Math.abs(o.f-ex)/(.02*sr)-Math.log(1+o.str)*.5;return m==null||c<m.c?{o,c}:m},null)?.o||null);
     return{kind:'hit',f:o?o.f:fS+this.lagFix*sr,pitch:'ok',legato:!o}}}
   // 기대 음이 안 들림: 이 창 안에서 새로 시작된 확실한 음이 있는지
-  let best=null;for(let k=k0+fA;k<=k1;k++){const F=P[k];if(F.conf>.8&&F.lvl>F.gate&&!isNaN(F.midi)){const pv=P[k-1];if(pv&&pv.conf>.75&&Math.abs(pv.midi-F.midi)<.5)continue;
+  let best=null;for(let k=k0+fA;k<=k1;k++){const F=P[k];if(!F)continue;if(F.conf>.8&&F.lvl>F.gate&&!isNaN(F.midi)){const pv=P[k-1];if(pv&&pv.conf>.75&&Math.abs(pv.midi-F.midi)<.5)continue;
     let n=1;while(k+n<=k1&&Math.abs(P[k+n].midi-F.midi)<.5&&P[k+n].conf>.75)n++;if(n>=minSeg&&P[k].fc<=b){best={k,midi:F.midi};break}}}
   const o=near(ons);
   if(best){const t=take(o&&Math.abs(o.f-P[best.k].fc)<.06*sr?o:null);if(pcSame(best.midi,e.midi))return{kind:'hit',f:t?t.f:P[best.k].fc,pitch:'oct',det:best.midi};
    return{kind:'wrong',f:t?t.f:P[best.k].fc,det:best.midi}}
   if(o){ // 어택만 있고 음높이가 애매: 그 뒤에 들리는 음이 앞 음 그대로면 새로 친 게 아님
-   const k=this.at(o.f+.03*sr),k2=this.at(o.f+.07*sr);let same=0,conf=0;if(k>=0&&k2>=0)for(let q=k;q<=k2;q++){const F=P[q];if(F.conf>.75&&!isNaN(F.midi)){conf++;if(e.prev!=null&&pcSame(F.midi,e.prev))same++}}
+   const k=this.at(o.f+.03*sr),k2=Math.min(P.length-1,this.at(o.f+.07*sr));let same=0,conf=0;if(k>=0&&k2>=0)for(let q=k;q<=k2;q++){const F=P[q];if(F&&F.conf>.75&&!isNaN(F.midi)){conf++;if(e.prev!=null&&pcSame(F.midi,e.prev))same++}}
    if(conf>=3&&same>=conf*.6)return{kind:'miss'};if(o.str<2.5&&conf>=3)return{kind:'miss'};take(o);return{kind:'hit',f:o.f,pitch:'unk'}}
   return{kind:'miss'}}
  tuner(){ // 최근 200ms 확실한 프레임의 중앙값
-  const P=this.F,n=P.length,v=[];for(let k=Math.max(0,n-40);k<n;k++){const F=P[k];if(F.conf>.85&&F.lvl>F.gate&&!isNaN(F.midi))v.push(F.midi)}
+  const P=this.F,n=P.length,v=[];for(let k=Math.max(0,n-40);k<n;k++){const F=P[k];if(!F)continue;if(F.conf>.85&&F.lvl>F.gate&&!isNaN(F.midi))v.push(F.midi)}
   if(v.length<6)return null;v.sort((a,b)=>a-b);const med=v[v.length>>1];const w=v.filter(x=>Math.abs(x-med)<.35);return w.reduce((a,b)=>a+b,0)/w.length}
 }
 BassEngine.prototype.lagFix=-.035;
@@ -1582,11 +1594,11 @@ function newPassCheck(e){if(e.pass===G.pass)return;G.pass=e.pass;G.n=0;G.hit=0;
  if($('#autoClr')&&$('#autoClr').checked)Object.keys(RES).forEach(k=>{const r=RES[k];if(r&&r.pass!==e.pass){delete RES[k];paintRes(k)}})}
 function hudHit(e){const r=e.res,k=r.kind,w=JW[k]||JW.off;G.n++;
  G.k=G.k||{};G.k[k]=(G.k[k]||0)+1;if(r.dt!=null&&k!=='miss'&&k!=='bad'){G.sd=(G.sd||0)+r.dt;G.nd=(G.nd||0)+1}if(k==='ok'||k==='warn'){G.combo++;G.hit++}else G.combo=0;G.max=Math.max(G.max,G.combo);G.score+=w[2]+(k==='ok'||k==='warn'?Math.min(50,G.combo):0);
- const lab=k==='off'?(r.dt>0?'LATE':'EARLY'):w[0];const j=$('#hJ');if(j){j.textContent=lab;j.style.color=w[1];j.classList.remove('flash');void j.offsetWidth;j.classList.add('flash');
+ const lab=k==='off'?(r.dt>0?'LATE':'EARLY'):w[0];const j=$('#hJ');if(j){j.textContent=lab;j.style.color=w[1];j.animate&&j.animate([{transform:'scale(1.35)'},{transform:'scale(1)'}],{duration:300,easing:'ease-out'});
   $('#hMs').textContent=r.dt!=null&&k!=='miss'?`${r.dt>0?'+':''}${Math.round(r.dt*1000)}ms`:k==='miss'?'':'';
-  const hc=$('#hC');hc.textContent=G.combo;if(G.combo&&G.combo%10===0){hc.classList.remove('bump');void hc.offsetWidth;hc.classList.add('bump')}const pc=Math.round(G.hit/G.n*100);$('#hA').textContent=pc+'%';const rg=$('#hRing');if(rg){rg.style.setProperty('--p',pc);rg.style.background=`conic-gradient(${pc>=90?'var(--ok)':pc>=75?'var(--warn)':'var(--off)'} ${pc}%,var(--soft) 0)`}hudCnt();$('#hS').textContent=G.score;
+  const hc=$('#hC');hc.textContent=G.combo;if(G.combo&&G.combo%10===0){hc.animate&&hc.animate([{transform:'scale(1.3)'},{transform:'scale(1)'}],{duration:250,easing:'ease-out'})}const pc=Math.round(G.hit/G.n*100);$('#hA').textContent=pc+'%';const rg=$('#hRing');if(rg){rg.style.setProperty('--p',pc);rg.style.background=`conic-gradient(${pc>=90?'var(--ok)':pc>=75?'var(--warn)':'var(--off)'} ${pc}%,var(--soft) 0)`}hudCnt();$('#hS').textContent=G.score;
   if(r.dt!=null&&k!=='miss'){const b=$('#hBar');const t=document.createElement('i');t.style.left=clamp(50+r.dt*1000/2,1,99)+'%';t.style.background=w[1];b.appendChild(t);[...b.querySelectorAll('i')].slice(0,-16).forEach(x=>x.remove());let u=b.querySelector('u');if(!u){u=document.createElement('u');b.appendChild(u)}if(G.nd)u.style.left=clamp(50+G.sd/G.nd*1000/2,1,99)+'%';[...b.querySelectorAll('i')].forEach((c,i,a)=>c.style.opacity=(.2+.8*(i+1)/a.length).toFixed(2))}}
- const[g,s,st]=e.key.split('_'),c=cellEl(g,s,st);if(c){c.classList.remove('jhit');void c.offsetWidth;c.classList.add('jhit');const pp=document.createElement('span');pp.className='pop';pp.style.background=k==='miss'?'color-mix(in srgb,var(--mut) 80%,transparent)':w[1];const ms=r.dt!=null?Math.round(r.dt*1000):0;pp.textContent=k==='miss'?'MISS':k==='bad'?'✗ '+(r.det!=null?noteName(Math.round(r.det)):''):k==='ok'?(Math.abs(ms)<=12?'PERFECT':'✓'):k==='warn'?'GOOD':(ms>0?'LATE':'EARLY');if(k!=='ok'){c.querySelectorAll('.pop').forEach(x=>x.remove());c.appendChild(pp);setTimeout(()=>pp.remove(),850)}}}
+ const[g,s,st]=e.key.split('_'),c=cellEl(g,s,st);if(c){{const bb=c.querySelector('b');if(bb&&bb.animate)bb.animate(k==='ok'?[{transform:'scale(1.5)',textShadow:'0 0 12px var(--ok)'},{transform:'scale(1)',textShadow:'0 0 0 transparent'}]:[{transform:'scale(1.4)'},{transform:'scale(1)'}],{duration:k==='ok'?420:280,easing:'ease-out'})}const pp=document.createElement('span');pp.className='pop';pp.style.background=k==='miss'?'color-mix(in srgb,var(--mut) 80%,transparent)':w[1];const ms=r.dt!=null?Math.round(r.dt*1000):0;pp.textContent=k==='miss'?'MISS':k==='bad'?'✗ '+(r.det!=null?noteName(Math.round(r.det)):''):k==='ok'?(Math.abs(ms)<=12?'PERFECT':'✓'):k==='warn'?'GOOD':(ms>0?'LATE':'EARLY');if(k!=='ok'){c.querySelectorAll('.pop').forEach(x=>x.remove());c.appendChild(pp);setTimeout(()=>pp.remove(),850)}}}
 function finalize(e,r){
  newPassCheck(e);
  if(r.kind==='miss'){e.res={kind:'miss',dt:null,pass:e.pass,midi:e.midi,dead:e.dead};RES[e.key]=e.res;paintRes(e.key);hudHit(e);logHit(e);queueResRender();return}
@@ -1703,7 +1715,8 @@ function gradeOf(st){const a=st.acc,sd=st.sd;return a>=.97&&sd<=18?'S':a>=.9?'A'
 function showGrade(st,pct){if(!mic||st.n<4)return;const g=gradeOf(st),col={S:'var(--pink)',A:'var(--ok)',B:'var(--warn)',C:'var(--off)',D:'var(--bad)'}[g];$$('.grade').forEach(x=>x.remove());const d=document.createElement('div');d.className='grade';
  d.innerHTML=`<b class="g" style="color:${col}">${g}</b><div class="gs"><b>정확도 ${Math.round(st.acc*100)}% · 최고 콤보 ${G.max}</b><span>평균 ${st.mean>0?'+':''}${Math.round(st.mean)}ms · 흔들림 ±${Math.round(st.sd)}ms · 템포 ${pct}%</span></div>`;document.body.appendChild(d);setTimeout(()=>d.remove(),2200)}
 let runId=0,rrT=0;
-function queueResRender(){if(rrT)return;rrT=setTimeout(()=>{rrT=0;const p=EXP.length?EXP[EXP.length-1].pass:null;const st=P?passStats(P.pass)||lastPass:lastPass;if(st)renderRes(st)},300)}
+let resDirty=false;function panelHidden(){const m=document.body.dataset.mode,B=document.body.classList;return(m==='practice'||m==='lesson')&&!B.contains('peek')&&!B.contains('pinp')}
+function queueResRender(){if(rrT)return;rrT=setTimeout(()=>{rrT=0;if(panelHidden()){resDirty=true;return}resDirty=false;const p=EXP.length?EXP[EXP.length-1].pass:null;const st=P?passStats(P.pass)||lastPass:lastPass;if(st)renderRes(st)},300)}
 function renderRes(st=lastPass){
  if(!st){return}
  const col=d=>Math.abs(d)<=40?'var(--ok)':Math.abs(d)<=80?'var(--warn)':'var(--off)';
@@ -2421,7 +2434,7 @@ if(hot&&hot.snapshot)hot.snapshot(()=>db);
 if(hot&&hot.ready)hot.ready(d=>boot(d&&d.songs?d:null));else boot(null);
 window.__bass={get calib(){return calib},get mic(){return mic},get EXPS(){return EXP},loadSong:o=>{const x=sanitizeSong(o);db.songs.push(x);switchSong(x.id);return x.id},feed:(a,f,h)=>onChunk(a,f,h),setLoop:(a,b)=>{loop={a,b};paintLoop()},get P(){return P},get EXP(){return EXP},get SF(){return SF},get master(){return master},get ctx(){return ctx},bassVoice:(...a)=>bassVoice(...a),sfRegions,gpToSong,get mic(){return mic},readRing,pitchAt,parseChord,yin,deci,Det,parseAscii,toAscii,secReport:i=>secReport(i),get KEY(){return KEY},get ANA(){return ANA},roman};
 (function(){let T=0;const B=document.body,ph=$('.phot'),hd=$('.phandle'),as=$('aside');
- const open=()=>{clearTimeout(T);B.classList.add('peek')},close=()=>{clearTimeout(T);T=setTimeout(()=>B.classList.remove('peek'),380)};
+ const open=()=>{clearTimeout(T);B.classList.add('peek');if(resDirty)queueResRender()},close=()=>{clearTimeout(T);T=setTimeout(()=>B.classList.remove('peek'),380)};
  if(ph)ph.addEventListener('mouseenter',open);if(hd)hd.addEventListener('mouseenter',open);if(as){as.addEventListener('mouseenter',()=>clearTimeout(T));as.addEventListener('mouseleave',close)}
  if(settings.pinP)B.classList.add('pinp');
  const th=()=>{const t=$('.transport');if(t)document.documentElement.style.setProperty('--tH',Math.max(0,t.getBoundingClientRect().bottom)+'px')};th();addEventListener('scroll',th,{passive:true});addEventListener('resize',th)})();
