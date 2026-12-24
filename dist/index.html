@@ -1326,7 +1326,7 @@ function buildPass(fromRel){
  Object.assign(P,{items,i:i0<0?items.length:i0,sd,len:total*sd});
  if(mic){const ps=seq.filter(x=>!isRest(x.n));ps.forEach((x,i)=>{if(x.rel<=from)return;const m=midiOf(x.n);const pv=ps.slice(0,i).reverse().find(y=>y.rel<x.rel);const nx=ps.slice(i+1).find(y=>y.rel>x.rel);
   const gp=pv?(x.rel-pv.rel)*sd:1,gn=nx?(nx.rel-x.rel)*sd:(total-x.rel)*sd,restBefore=pv&&seq.some(y=>isRest(y.n)&&y.rel>pv.rel&&y.rel<=x.rel);
-  EXP.push({t:P.passStart+x.rel*sd,midi:m,dead:noPitchCheck(x.n),key:nkey(x.g,x.n.s,x.n.st),g:x.g,win:x.win,pass:P.pass,pct:P.pct,res:null,
+  EXP.push({t:P.passStart+x.rel*sd,midi:m,dead:noPitchCheck(x.n),key:nkey(x.g,x.n.s,x.n.st),g:x.g,win:x.win,pass:P.pass,run:runId,pct:P.pct,res:null,
    prev:pv&&!restBefore&&pv.n.f>=0?midiOf(pv.n):null,gap:Math.max(.05,gn),wE:clamp(gp*.6,.06,.12),wL:clamp(gn*.6,.06,.12),
    n:x.n,rel:x.rel,st:x.n.st,s:x.n.s,f:x.n.f,tech:x.n.t||'',prevS:pv?pv.n.s:null,prevF:pv?pv.n.f:null,afterRest:!!restBefore})})}
  if(fromRel==null&&mediaEl&&$('#mOn').checked)syncMedia(P.passStart,P.a,P.pct);
@@ -1640,7 +1640,7 @@ function paintRes(k){const[g,s,st]=k.split('_');const e=cellEl(g,s,st);if(!e)ret
 function paintAllRes(){Object.keys(RES).forEach(paintRes)}
 // 흔들림: 튄 음(판정 창 끝에 걸린 음, 다른 음 소리 등)에 끌려가지 않게 중앙값 기준 MAD로 재요
 function robSd(d){if(d.length<3)return{sd:d.length>1?Math.abs(d[0]-d[1])/Math.SQRT2:0,out:0,n:d.length};const m=median(d),mad=median(d.map(x=>Math.abs(x-m)))*1.4826,lim=Math.max(3*mad,25),k=d.filter(x=>Math.abs(x-m)<=lim),km=k.reduce((a,b)=>a+b,0)/k.length;return{sd:Math.sqrt(k.reduce((a,b)=>a+(b-km)**2,0)/Math.max(1,k.length-1)),out:d.length-k.length,n:d.length}}
-function passStats(p){const es=EXP.filter(e=>e.pass===p&&e.res&&e.res.kind);if(!es.length)return null;
+function passStats(p,run=runId){const es=EXP.filter(e=>e.pass===p&&e.run===run&&e.res&&e.res.kind);if(!es.length)return null;
  const hit=es.filter(e=>e.res.kind!=='miss'),dts=hit.map(e=>e.res.dt*1000);
  const mean=dts.length?dts.reduce((a,b)=>a+b,0)/dts.length:0,RS=robSd(hit.filter(e=>e.res.kind!=='bad'&&!e.res.legato).length>=8?hit.filter(e=>e.res.kind!=='bad'&&!e.res.legato).map(e=>e.res.dt*1000):dts),sd=RS.sd,sdRaw=dts.length?Math.sqrt(dts.reduce((a,b)=>a+(b-mean)**2,0)/dts.length):0;
  const pitched=hit.filter(e=>!e.dead&&e.res.det!=null);
