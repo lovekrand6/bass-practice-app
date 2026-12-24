@@ -1,11 +1,11 @@
 {
   "name": "bass-practice",
-  "productName": "베이스 연습실",
-  "version": "0.2.0",
+  "productName": "BassPractice",
+  "version": "0.3.0",
   "private": true,
   "description": "베이스 연습실 데스크톱 앱",
   "main": "electron/main.js",
-  "updateBase": "https://github.com/lovekrand6/bass-practice-app/releases/latest/download/",
+  "updateBase": "https://github.com/lovekrand6/bass-practice-app/releases/download/ui/",
   "scripts": {
     "start": "electron .",
     "dist": "electron-builder --publish never"
@@ -16,8 +16,7 @@
   },
   "build": {
     "appId": "app.basspractice.desktop",
-    "productName": "베이스 연습실",
-    "executableName": "bass-practice",
+    "productName": "BassPractice",
     "artifactName": "bass-practice-${os}.${ext}",
     "directories": {
       "output": "release",
@@ -42,7 +41,8 @@
       "identity": "-",
       "hardenedRuntime": false,
       "extendInfo": {
-        "NSMicrophoneUsageDescription": "베이스 소리를 듣고 음정과 박자를 채점하려면 오디오 입력이 필요해요."
+        "NSMicrophoneUsageDescription": "베이스 소리를 듣고 음정과 박자를 채점하려면 오디오 입력이 필요해요.",
+        "CFBundleDisplayName": "BassPractice"
       },
       "artifactName": "bass-practice-mac-${arch}.${ext}"
     },
