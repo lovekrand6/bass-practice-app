@@ -1637,11 +1637,13 @@ function resText(r,x){
 }
 function paintRes(k){const[g,s,st]=k.split('_');const e=cellEl(g,s,st);if(!e)return;e.classList.remove('r-ok','r-warn','r-off','r-bad','r-miss');const r=RES[k];if(r&&r.kind)e.classList.add('r-'+r.kind);let tk=e.querySelector('.tick');if(r&&r.dt!=null&&r.kind!=='miss'){if(!tk){tk=document.createElement('span');tk.className='tick';e.appendChild(tk)}const d=clamp(r.dt*1000,-100,100);tk.style.transform=`translateX(${(d/100*8).toFixed(1)}px)`;tk.style.background=(JW[r.kind]||JW.off)[1];tk.classList.toggle('dead-on',Math.abs(d)<=12)}else if(tk)tk.remove();if(r&&r.kind){const x=ANA.byKey[k];e.title=resText(r,x).replace(/<[^>]+>/g,'')}}
 function paintAllRes(){Object.keys(RES).forEach(paintRes)}
+// 흔들림: 튄 음(판정 창 끝에 걸린 음, 다른 음 소리 등)에 끌려가지 않게 중앙값 기준 MAD로 재요
+function robSd(d){if(d.length<3)return{sd:d.length>1?Math.abs(d[0]-d[1])/Math.SQRT2:0,out:0,n:d.length};const m=median(d),mad=median(d.map(x=>Math.abs(x-m)))*1.4826,lim=Math.max(3*mad,25),k=d.filter(x=>Math.abs(x-m)<=lim),km=k.reduce((a,b)=>a+b,0)/k.length;return{sd:Math.sqrt(k.reduce((a,b)=>a+(b-km)**2,0)/Math.max(1,k.length-1)),out:d.length-k.length,n:d.length}}
 function passStats(p){const es=EXP.filter(e=>e.pass===p&&e.res&&e.res.kind);if(!es.length)return null;
  const hit=es.filter(e=>e.res.kind!=='miss'),dts=hit.map(e=>e.res.dt*1000);
- const mean=dts.length?dts.reduce((a,b)=>a+b,0)/dts.length:0,sd=dts.length?Math.sqrt(dts.reduce((a,b)=>a+(b-mean)**2,0)/dts.length):0;
+ const mean=dts.length?dts.reduce((a,b)=>a+b,0)/dts.length:0,RS=robSd(hit.filter(e=>e.res.kind!=='bad'&&!e.res.legato).length>=8?hit.filter(e=>e.res.kind!=='bad'&&!e.res.legato).map(e=>e.res.dt*1000):dts),sd=RS.sd,sdRaw=dts.length?Math.sqrt(dts.reduce((a,b)=>a+(b-mean)**2,0)/dts.length):0;
  const pitched=hit.filter(e=>!e.dead&&e.res.det!=null);
- return{n:es.length,acc:es.filter(e=>e.res.kind==='ok'||e.res.kind==='warn').length/es.length,pitch:pitched.length?pitched.filter(e=>e.res.pitchOk||e.res.oct).length/pitched.length:null,mean,sd,miss:es.length-hit.length,dts,es,extra:es.reduce((a,e)=>a+(e.extra||0),0)}}
+ return{n:es.length,acc:es.filter(e=>e.res.kind==='ok'||e.res.kind==='warn').length/es.length,pitch:pitched.length?pitched.filter(e=>e.res.pitchOk||e.res.oct).length/pitched.length:null,mean,sd,sdRaw,sdOut:RS.out,sdN:RS.n,miss:es.length-hit.length,dts,es,extra:es.reduce((a,e)=>a+(e.extra||0),0)}}
 let lastPass=null;
 
 /* ---------- 약점 분석: 여러 바퀴 친 기록에서 자꾸 틀리는 패턴을 찾아 근거와 함께 조언 ---------- */
@@ -1676,7 +1678,7 @@ const INS_T={
  open:{n:'개방현',late:'개방현 음이 늦어요.',early:'개방현 음이 서둘러요.',miss:'개방현 음을 놓쳐요.',do:{late:'개방현은 왼손이 쉬는 틈이라 마음이 놓여서 늦기 쉬워요. 오른손 박을 유지.',early:'개방현은 왼손 준비가 없어 너무 빨리 나가요. 기다렸다가.',miss:'개방현을 칠 때 다른 줄 뮤트가 같이 되는지 확인하세요.'}},
  dead:{n:'데드노트',late:'데드노트가 늦어요.',early:'데드노트가 서둘러요.',miss:'데드노트를 놓쳐요.',do:{late:'데드노트도 리듬의 일부. 왼손을 줄에 대는 순간과 오른손을 맞추세요.',early:'데드노트를 끼워 넣느라 몰리지 않게.',miss:'왼손을 줄에 가볍게 대고 오른손으로 확실히 "툭".'}}
 };
-function grpStat(arr){const hit=arr.filter(x=>x.kind!=='miss'),d=hit.filter(x=>x.dt!=null).map(x=>x.dt),n=arr.length;const m=d.length?d.reduce((a,b)=>a+b,0)/d.length:0;const sd=d.length>1?Math.sqrt(d.reduce((a,b)=>a+(b-m)**2,0)/(d.length-1)):0;
+function grpStat(arr){const hit=arr.filter(x=>x.kind!=='miss'),d=hit.filter(x=>x.dt!=null).map(x=>x.dt),n=arr.length;const m=d.length?d.reduce((a,b)=>a+b,0)/d.length:0;const sd=d.length>1?robSd(d.map(x=>x*1000)).sd/1000:0;
  return{n,nd:d.length,mean:m,sd,good:arr.filter(x=>x.kind==='ok'||x.kind==='warn').length/(n||1),miss:arr.filter(x=>x.kind==='miss').length/(n||1),bad:arr.filter(x=>x.kind==='bad').length/(n||1)}}
 function insights(rows){
  const out=[];if(rows.length<12)return{out,rows:rows.length};
@@ -1739,7 +1741,7 @@ function renderRes(st=lastPass){
  const ro=st.dts.length>=8?robustOff(st.dts):null;const fix=ro&&Math.abs(ro.med)>=15&&ro.sd<40&&!($('#latAuto')&&$('#latAuto').checked)?`<div class="msg" style="margin-bottom:8px">튄 음을 빼고 보면 계속 ${Math.round(Math.abs(ro.med))}ms ${ro.med>0?'늦게':'빠르게'} 들어와요 (흔들림 ±${Math.round(ro.sd)}ms). 실제로 그렇게 친 게 아니라면 장비 지연이에요. <button data-act="latFix" data-v="${Math.round(ro.med)}">지연 보정에 반영</button></div>`:'';
  const RS=Object.values(RES).filter(r=>r&&r.dt!=null&&r.kind!=='miss'&&r.kind!=='bad'),pm=Math.max(-1,...RS.map(r=>r.pass??-1)),RL=RS.filter(r=>r.pass===pm),grp=a=>a.length?`${a.length}개, 평균 ${median(a.map(r=>r.dt*1000))>0?'+':''}${Math.round(median(a.map(r=>r.dt*1000)))}ms`:'없음';
  const how=RL.length>=8?`<p class="hint">시각 잰 방법: 어택(줄 튕긴 순간)으로 ${grp(RL.filter(r=>!r.legato))} · 음높이 변화로만 ${grp(RL.filter(r=>r.legato))}${RL.filter(r=>r.legato).length>RL.length*.3?'. 어택이 약하게 잡히는 음이 많아요. 톤 노브를 올리거나 조금 세게 치면 시각이 더 정확해져요.':''}</p>`:'';
- $('#res').innerHTML=fix+`<div class="kv"><div><b>${Math.round(st.acc*100)}%</b><span>정확도 (굿 이상: ±${JT()[1]}ms 안, 맞는 음)</span></div><div><b>${st.pitch==null?'–':Math.round(st.pitch*100)+'%'}</b><span>음정 맞춘 비율</span></div><div><b>${st.mean>0?'+':''}${Math.round(st.mean)}ms</b><span>평균 ${Math.abs(st.mean)<8?'(딱 맞음)':st.mean>0?'(늦는 편)':'(빠른 편)'}</span></div><div><b>±${Math.round(st.sd)}ms</b><span>흔들림</span></div></div>
+ $('#res').innerHTML=fix+`<div class="kv"><div><b>${Math.round(st.acc*100)}%</b><span>정확도 (굿 이상: ±${JT()[1]}ms 안, 맞는 음)</span></div><div><b>${st.pitch==null?'–':Math.round(st.pitch*100)+'%'}</b><span>음정 맞춘 비율</span></div><div><b>${st.mean>0?'+':''}${Math.round(st.mean)}ms</b><span>평균 ${Math.abs(st.mean)<8?'(딱 맞음)':st.mean>0?'(늦는 편)':'(빠른 편)'}</span></div><div><b>±${Math.round(st.sd)}ms</b><span>흔들림${st.sdOut?` (튄 음 ${st.sdOut}개 뺌, 다 넣으면 ±${Math.round(st.sdRaw)})`:''}</span></div></div>
  <div class="tstrip">${st.dts.map(d=>`<i style="left:${clamp(50+d/2,1,99)}%;background:${col(d)}"></i>`).join('')}</div><div class="tscale"><span>-100ms 빠름</span><span>클릭</span><span>+100ms 늦음</span></div>
  <p class="hint">놓친 음 ${st.miss}개 · 판정한 음 ${st.n}개</p>${how}<div class="row2"><button data-act="diagSave" title="최근 45초 입력 소리와 판정 기록을 파일로 저장해요. 이 파일을 보내 주면 판정을 정확히 분석할 수 있어요">진단 파일 저장</button></div>`;
  $('#hist').innerHTML=HIST.length?`<table><thead><tr><th>바퀴</th><th>템포</th><th>정확도</th><th>평균</th><th>흔들림</th></tr></thead><tbody>${HIST.map(h=>`<tr><td>${h.p+1}</td><td>${h.pct}%</td><td>${Math.round(h.acc*100)}%</td><td>${h.mean>0?'+':''}${Math.round(h.mean)}ms</td><td>±${Math.round(h.sd)}</td></tr>`).join('')}</tbody></table>`:'<p class="hint">아직 기록이 없어요.</p>';
